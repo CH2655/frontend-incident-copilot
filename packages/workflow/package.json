@@ -1,0 +1,23 @@
+{
+  "name": "@fic/workflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fic/domain": "workspace:*",
+    "@fic/providers": "workspace:*",
+    "@langchain/langgraph": "latest",
+    "@langchain/openai": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "typescript": "latest"
+  }
+}

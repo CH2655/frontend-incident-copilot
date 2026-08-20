@@ -1,0 +1,33 @@
+{
+  "name": "@fic/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "dev:webhook-gateway": "tsx watch src/webhook-gateway.ts",
+    "build": "tsup --config tsup.config.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@fic/domain": "workspace:*",
+    "@fic/providers": "workspace:*",
+    "@fic/workflow": "workspace:*",
+    "@fastify/cors": "latest",
+    "@langchain/langgraph": "latest",
+    "@langchain/langgraph-checkpoint-postgres": "latest",
+    "bullmq": "latest",
+    "dotenv": "latest",
+    "fastify": "latest",
+    "ioredis": "latest",
+    "pg": "latest",
+    "pino": "latest"
+  },
+  "devDependencies": {
+    "tsup": "latest",
+    "tsx": "latest",
+    "@types/pg": "latest",
+    "typescript": "latest"
+  }
+}

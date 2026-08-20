@@ -1,0 +1,131 @@
+# Frontend Incident Copilot
+
+基于LangGraph的前端线上异常诊断与协同处置系统。它接收Sentry告警，通过规则与模型完成分诊，再结合Source Map、Breadcrumb、网络请求、Release和Git变更构建证据链；诊断报告经人工审核后发送飞书。
+
+项目默认使用Mock数据零配置运行。配置Sentry、GitHub和飞书环境变量后，同一套StateGraph会切换为真实数据源。
+
+## 完整流程
+
+```text
+Demo Shop真实抛错
+  → Sentry Event/Issue/Alert
+  → Webhook验签、标准化、幂等
+  → BullMQ任务队列
+  → Filter（规则 + 模型）
+  → Diagnose（模型生成调查计划）
+  → Trace（确定性Provider并行取证）
+  → Diagnose（生成带证据引用的报告）
+  → Review（LangGraph Interrupt人工审核）
+  → Notify（飞书卡片）
+```
+
+## 本地运行
+
+要求Node.js 20+和pnpm。
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+- Incident Console：http://localhost:5173
+- API：http://localhost:3001
+- Demo Shop：http://localhost:5174
+- 健康检查：http://localhost:3001/api/health
+
+Mock模式不需要数据库、Redis或任何密钥。Incident Console会暂停在人工审核节点，点击“批准并通知”后继续执行。
+
+## 使用PostgreSQL和Redis
+
+```bash
+docker compose up -d postgres redis
+```
+
+在`.env`中配置：
+
+```env
+DATABASE_URL=postgresql://incident:incident@localhost:5432/incident_copilot
+REDIS_URL=redis://localhost:6379
+```
+
+API接到Webhook后立即返回202，BullMQ Worker异步执行诊断；PostgreSQL保存Webhook幂等记录、工作流快照和LangGraph Checkpoint。没有配置时自动降级为进程内队列和内存存储。
+
+## 接入真实Sentry
+
+1. 为前端项目配置Sentry DSN、Release和Source Map上传。
+2. 创建Sentry告警或Integration Webhook，地址为`https://你的API域名/api/webhooks/sentry`。
+3. 配置Webhook Secret以及具有Event读取权限的Sentry Token。
+
+```env
+SENTRY_ORG=your-org
+SENTRY_PROJECT=demo-shop
+SENTRY_AUTH_TOKEN=sntrys_xxx
+SENTRY_WEBHOOK_SECRET=xxx
+VITE_SENTRY_DSN=https://xxx@sentry.io/xxx
+VITE_SENTRY_RELEASE=demo-shop@1.0.0
+```
+
+生产环境未配置Webhook Secret时会拒绝未签名请求。Webhook只负责触发，Agent会通过Sentry API读取推荐Event的完整堆栈、Breadcrumb、Tags和Release上下文。
+
+## 接入GitHub和飞书
+
+```env
+GITHUB_TOKEN=github_pat_xxx
+GITHUB_REPOSITORY=owner/repository
+RELEASE_REF_MAP={"demo-shop@1.0.0":"v1.0.0","demo-shop@0.9.0":"v0.9.0"}
+FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/xxx
+```
+
+`RELEASE_REF_MAP`用于把Sentry Release映射为Git Tag或Commit。真实Provider会读取线上版本源码、比较前后Release，并将Diff作为诊断证据。飞书只接收人工批准后的报告。
+
+## 模型
+
+```env
+MODEL_PROVIDER=openai
+OPENAI_API_KEY=your-key
+OPENAI_MODEL=gpt-4.1-mini
+# 使用百炼等OpenAI兼容服务时配置
+OPENAI_BASE_URL=https://your-provider.example.com/compatible-mode/v1
+```
+
+项目通过`@langchain/openai`的`ChatOpenAI.withStructuredOutput()`约束Filter和Diagnose输出。`OPENAI_BASE_URL`用于接入百炼等OpenAI兼容服务；Trace和Notify节点不允许模型直接伪造或执行外部操作。
+
+## API
+
+```text
+GET  /api/health
+GET  /api/exceptions
+POST /api/workflows
+POST /api/workflows/:workflowId/review
+GET  /api/workflows/:workflowId
+GET  /api/workflows/:workflowId/reports
+GET  /api/workflows/:workflowId/events
+POST /api/webhooks/sentry
+POST /api/mock/sentry-alerts/:scenario
+```
+
+## Monorepo
+
+```text
+apps/api              Fastify Webhook、SSE、队列和持久化
+apps/web              Incident Console与人工审核界面
+apps/demo-shop        可真实上报Sentry的故障实验商城
+packages/domain       Zod Schema与领域类型
+packages/providers    Mock/Sentry/GitHub/飞书Provider
+packages/workflow     LangGraph State、节点、路由与模型适配
+tests                 Workflow集成测试
+docs                  架构说明与面试演示脚本
+```
+
+更多设计取舍见[线上架构与关键设计](docs/architecture.md)，面试演示步骤见[三分钟演示脚本](docs/demo-script.md)。
+
+## 验证
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+当前版本不会自动修改代码、创建PR或回滚发布；低置信度、证据不足或人工驳回的报告不会发送外部通知。

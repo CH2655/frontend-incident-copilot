@@ -1,0 +1,9 @@
+node_modules
+package-lock.json
+*.tsbuildinfo
+dist
+.turbo
+.env
+coverage
+*.log
+.DS_Store

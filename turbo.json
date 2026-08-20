@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": [
+    "PORT", "WEB_APP_URL", "CORS_ORIGIN", "NODE_ENV", "ENV_FILE",
+    "MODEL_PROVIDER", "OPENAI_API_KEY", "OPENAI_MODEL",
+    "SENTRY_BASE_URL", "SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN", "SENTRY_WEBHOOK_SECRET", "REVIEW_REQUIRED",
+    "VITE_SENTRY_DSN", "VITE_SENTRY_RELEASE", "VITE_SENTRY_ENVIRONMENT", "VITE_SENTRY_ERROR_SAMPLE_RATE", "VITE_SENTRY_TRACES_SAMPLE_RATE", "VITE_SENTRY_DEBUG", "VITE_API_TARGET",
+    "GITHUB_TOKEN", "GITHUB_REPOSITORY", "RELEASE_REF_MAP", "FEISHU_WEBHOOK_URL",
+    "DATABASE_URL", "REDIS_URL", "START_WORKER", "WORKER_CONCURRENCY"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
