@@ -15,6 +15,7 @@ import { createProviderRegistryFromEnv } from "@fic/providers";
 import { createIncidentGraph, createIncidentModel, createInitialState, type IncidentStateType } from "@fic/workflow";
 import { createWorkflowDispatcher, type WorkflowTask } from "./queue.js";
 import { createWorkflowStore } from "./store.js";
+import { isIncidentState } from "./workflow-state.js";
 
 loadDotEnv({ path: process.env.ENV_FILE ?? "../../.env", quiet: true });
 
@@ -33,15 +34,7 @@ await app.register(cors, { origin: process.env.CORS_ORIGIN?.split(",") ?? true }
 const providers = createProviderRegistryFromEnv();
 const store = createWorkflowStore();
 const dispatcher = createWorkflowDispatcher();
-const recentWorkflowIds: string[] = [];
 await store.init();
-
-function rememberWorkflow(workflowId: string) {
-  const existingIndex = recentWorkflowIds.indexOf(workflowId);
-  if (existingIndex >= 0) recentWorkflowIds.splice(existingIndex, 1);
-  recentWorkflowIds.unshift(workflowId);
-  if (recentWorkflowIds.length > 100) recentWorkflowIds.length = 100;
-}
 
 const checkpointer = process.env.DATABASE_URL
   ? PostgresSaver.fromConnString(process.env.DATABASE_URL)
@@ -85,7 +78,12 @@ async function executeWorkflow(task: WorkflowTask) {
     const stream = task.resume
       ? await graph.stream(new Command({ resume: task.resume }) as any, config)
       : await graph.stream(initialState, config);
-    for await (const state of stream) await store.save(toSnapshot(state));
+    for await (const state of stream) {
+      // LangGraph emits an interrupt control chunk without the full workflow
+      // state. The last complete state is already persisted before this chunk.
+      if (!isIncidentState(state)) continue;
+      await store.save(toSnapshot(state));
+    }
   } catch (error) {
     await markFailed(task.workflowId, error);
     throw error;
@@ -140,7 +138,7 @@ app.get("/api/exceptions", async () => providers.exceptions.listPending());
 app.get<{ Querystring: { limit?: string } }>("/api/workflows", async (request, reply) => {
   const parsedLimit = Number.parseInt(request.query.limit ?? "20", 10);
   const limit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 20, 100));
-  const workflowIds = recentWorkflowIds.slice(0, limit);
+  const workflowIds = await store.listIds(limit);
   return reply.type("application/json; charset=utf-8").send(JSON.stringify(workflowIds.map((workflowId) => ({ workflowId }))));
 });
 
@@ -150,7 +148,6 @@ app.post<{ Body: { exceptionIds?: string[]; requireReview?: boolean } }>("/api/w
   if (requested.length === 0) return reply.code(400).send({ error: "没有可处理的异常" });
   const workflowId = `wf-${crypto.randomUUID()}`;
   const reviewRequired = request.body?.requireReview ?? false;
-  rememberWorkflow(workflowId);
   await store.save(toSnapshot(createInitialState(workflowId, requested, { reviewRequired })));
   await dispatcher.dispatch({ workflowId, exceptions: requested, reviewRequired });
   return reply.code(202).send({ workflowId, status: "running" });
@@ -165,7 +162,6 @@ app.post<{ Body: unknown }>("/api/webhooks/sentry", async (request, reply) => {
     const workflowId = workflowIdFor(key);
     if (!await store.registerWebhook(key, envelope)) return reply.code(200).send({ accepted: true, duplicate: true, workflowId });
     const reviewRequired = process.env.REVIEW_REQUIRED !== "false";
-    rememberWorkflow(workflowId);
     await store.save(toSnapshot(createInitialState(workflowId, [exception], { reviewRequired })));
     await dispatcher.dispatch({ workflowId, exceptions: [exception], reviewRequired });
     return reply.code(202).send({ accepted: true, duplicate: false, workflowId });
@@ -181,7 +177,6 @@ app.post<{ Params: { scenario: string } }>("/api/mock/sentry-alerts/:scenario", 
   if (!exception) return reply.code(404).send({ error: "Mock场景不存在" });
   const workflowId = `wf-sentry-${exception.issueId}-${Date.now()}`;
   const reviewRequired = process.env.REVIEW_REQUIRED === "true";
-  rememberWorkflow(workflowId);
   await store.save(toSnapshot(createInitialState(workflowId, [exception], { reviewRequired })));
   await dispatcher.dispatch({ workflowId, exceptions: [exception], reviewRequired });
   return reply.code(202).send({ accepted: true, workflowId });
@@ -229,14 +224,18 @@ app.get<{ Params: { workflowId: string } }>("/api/workflows/:workflowId/events",
   request.raw.on("close", () => clearInterval(timer));
 });
 
-async function shutdown() {
-  await app.close();
-  await dispatcher.close();
-  await store.close();
-  if ("end" in checkpointer && typeof checkpointer.end === "function") await checkpointer.end();
+let shutdownPromise: Promise<void> | undefined;
+function shutdown() {
+  shutdownPromise ??= (async () => {
+    await app.close();
+    await dispatcher.close();
+    await store.close();
+    if ("end" in checkpointer && typeof checkpointer.end === "function") await checkpointer.end();
+  })();
+  return shutdownPromise;
 }
-process.on("SIGTERM", () => void shutdown());
-process.on("SIGINT", () => void shutdown());
+process.once("SIGTERM", () => void shutdown());
+process.once("SIGINT", () => void shutdown());
 
 const port = Number(process.env.PORT ?? 3001);
 await app.listen({ port, host: "0.0.0.0" });

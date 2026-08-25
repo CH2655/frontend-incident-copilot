@@ -51,6 +51,17 @@ REDIS_URL=redis://localhost:6379
 
 API接到Webhook后立即返回202，BullMQ Worker异步执行诊断；PostgreSQL保存Webhook幂等记录、工作流快照和LangGraph Checkpoint。没有配置时自动降级为进程内队列和内存存储。
 
+### 持久化与恢复验收
+
+生产执行路径需要验证以下场景：
+
+1. 相同Webhook重复提交时只创建一个Workflow和一条幂等记录。
+2. BullMQ任务失败后执行3次重试和指数退避，并将最终失败状态写入PostgreSQL。
+3. Workflow停在`waiting_review`时重启API与Worker，重启后仍能从工作流列表发现并读取该任务。
+4. 重启后提交审核结果，LangGraph从PostgreSQL Checkpoint恢复并继续执行到`completed`。
+
+同一Workflow的Resume任务会等待初始BullMQ任务完成，避免快速审核与初始Checkpoint写入产生并发竞争；不同Workflow仍可按`WORKER_CONCURRENCY`并发处理。
+
 ## 接入真实Sentry
 
 1. 为前端项目配置Sentry DSN、Release和Source Map上传。

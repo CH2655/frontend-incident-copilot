@@ -22,6 +22,7 @@ export function createNotifyNode(providers: ProviderRegistry) {
     }
     if (report && state.reviewDecision !== "rejected") await providers.notifications.send(report);
     const processed: ProcessedException = { exception: current, outcome, reason, report, processedAt: new Date().toISOString() };
+    const hasRemainingExceptions = state.exceptions.length > 0;
     return {
       processedExceptions: [...state.processedExceptions, processed],
       currentException: null,
@@ -30,10 +31,10 @@ export function createNotifyNode(providers: ProviderRegistry) {
       hypotheses: [],
       evidence: [],
       investigationPlan: [],
-      reviewDecision: "pending",
-      reviewComment: undefined,
-      status: state.exceptions.length > 0 ? "filtering" : "completed",
-      completedAt: state.exceptions.length > 0 ? undefined : new Date().toISOString(),
+      reviewDecision: hasRemainingExceptions ? "pending" : state.reviewDecision,
+      reviewComment: hasRemainingExceptions ? undefined : state.reviewComment,
+      status: hasRemainingExceptions ? "filtering" : "completed",
+      completedAt: hasRemainingExceptions ? undefined : new Date().toISOString(),
       events: [{ id: crypto.randomUUID(), workflowId: state.workflowId, type: "notify.completed", node: "notify", message: `${current.type} 已${outcome === "diagnosed" ? "生成报告并完成通知" : "完成分流"}`, timestamp: new Date().toISOString(), data: processed }],
     };
   };

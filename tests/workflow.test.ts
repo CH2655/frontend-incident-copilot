@@ -76,7 +76,8 @@ describe("frontend incident workflow", () => {
 
     const completed = await graph.invoke(new Command({ resume: { decision: "approved", comment: "证据充分" } }) as any, config);
     expect(completed.status).toBe("completed");
-    expect(completed.reviewDecision).toBe("pending");
+    expect(completed.reviewDecision).toBe("approved");
+    expect(completed.reviewComment).toBe("证据充分");
     expect(completed.processedExceptions[0]?.outcome).toBe("diagnosed");
     expect(completed.events.map((event) => event.type)).toContain("review.approved");
   });
