@@ -16,7 +16,7 @@ function currentCommit(explicitCommit?: string) {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, workspaceRoot, "");
+  const env = { ...loadEnv(mode, workspaceRoot, ""), ...process.env };
   const release = env.VITE_SENTRY_RELEASE || "demo-shop@local";
   const releaseCommit = currentCommit(env.VITE_RELEASE_COMMIT || env.GITHUB_SHA || env.COMMIT_SHA);
   const uploadRequested = env.SENTRY_UPLOAD_SOURCEMAPS === "true";
