@@ -24,6 +24,7 @@ export interface CaseEvaluationResult {
   caseId: string;
   family: EvaluationCase["family"];
   description: string;
+  error?: string;
   passed: boolean;
   score: number;
   durationMs: number;
@@ -40,10 +41,38 @@ export interface CaseEvaluationResult {
   };
 }
 
+export function scoreEvaluationFailure(testCase: EvaluationCase, durationMs: number, error: unknown): CaseEvaluationResult {
+  const { expected } = testCase;
+  const scores: Record<ScoreName, number | null> = {
+    filterDecision: 0,
+    category: 0,
+    owner: 0,
+    outcome: 0,
+    diagnosisComplete: expected.diagnosisComplete === undefined ? null : 0,
+    rootCauseKeywordRecall: expected.rootCauseKeywords.length > 0 ? 0 : null,
+    actionKeywordRecall: expected.actionKeywords.length > 0 ? 0 : null,
+    evidenceCoverage: expected.requiredEvidenceTypes.length > 0 ? 0 : null,
+    evidenceCitationValidity: expected.shouldProcess ? 0 : null,
+    confidenceRange: expected.minConfidence !== undefined || expected.maxConfidence !== undefined ? 0 : null,
+  };
+  return {
+    caseId: testCase.id,
+    family: testCase.family,
+    description: testCase.description,
+    error: error instanceof Error ? error.message : String(error),
+    passed: false,
+    score: 0,
+    durationMs,
+    scores,
+    actual: { citedEvidenceIds: [] },
+  };
+}
+
 export interface EvaluationSummary {
   modelProvider: string;
   datasetVersion: string;
   generatedAt: string;
+  modelInvocations: number;
   totalCases: number;
   passedCases: number;
   passRate: number;
@@ -92,7 +121,7 @@ export function scoreEvaluationCase(testCase: EvaluationCase, observation: Evalu
     : null;
   const groundedness = citations.length > 0
     ? citations.filter((id) => evidenceIds.has(id)).length / citations.length
-    : expected.diagnosisComplete === true ? 0 : null;
+    : report?.diagnosisComplete === true ? 0 : null;
 
   const scores: Record<ScoreName, number | null> = {
     filterDecision: Number(observation.filterResult?.shouldProcess === expected.shouldProcess),
@@ -131,7 +160,7 @@ export function scoreEvaluationCase(testCase: EvaluationCase, observation: Evalu
   };
 }
 
-export function summarizeEvaluation(modelProvider: string, results: CaseEvaluationResult[]): EvaluationSummary {
+export function summarizeEvaluation(modelProvider: string, results: CaseEvaluationResult[], modelInvocations = 0, datasetVersion = "golden-v1"): EvaluationSummary {
   const scoreNames: ScoreName[] = [
     "filterDecision", "category", "owner", "outcome", "diagnosisComplete",
     "rootCauseKeywordRecall", "actionKeywordRecall", "evidenceCoverage",
@@ -147,8 +176,9 @@ export function summarizeEvaluation(modelProvider: string, results: CaseEvaluati
 
   return {
     modelProvider,
-    datasetVersion: "golden-v1",
+    datasetVersion,
     generatedAt: new Date().toISOString(),
+    modelInvocations,
     totalCases: results.length,
     passedCases: results.filter((result) => result.passed).length,
     passRate: results.length > 0 ? results.filter((result) => result.passed).length / results.length : 0,
@@ -167,6 +197,7 @@ export function formatEvaluationReport(summary: EvaluationSummary) {
     "",
     `- Model: ${summary.modelProvider}`,
     `- Cases: ${summary.totalCases}`,
+    `- Logical model invocations: ${summary.modelInvocations}`,
     `- Strict pass rate: ${percent(summary.passRate)}`,
     `- Overall score: ${percent(summary.overallScore)}`,
     `- Evidence citation validity: ${percent(summary.metrics.evidenceCitationValidity)}`,

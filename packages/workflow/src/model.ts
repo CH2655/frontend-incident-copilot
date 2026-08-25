@@ -7,6 +7,23 @@ import type {
 } from "@fic/domain";
 import { DiagnosisDecisionSchema, FilterResultSchema } from "@fic/domain";
 
+export const INCIDENT_PROMPT_VERSION = "incident-2026-08-25.v2";
+
+const FILTER_SYSTEM_PROMPT = `你是前端线上异常分诊助手。确定性代码已经过滤非生产环境和非待处理事件，你负责判断剩余生产异常是否值得继续取证、异常类别和主要责任方向。
+规则：
+1. 浏览器运行时堆栈、组件渲染、资源加载错误通常归frontend；接口状态、响应Schema或字段契约变化通常归backend；CDN、网关和部署基础设施故障归infrastructure。
+2. 对Script error、跨域错误或上下文不足的生产异常，shouldProcess应为true、needsMoreContext应为true，让Trace节点继续获取Source Map、Breadcrumb和网络证据；不要因为当前证据不足直接忽略。
+3. owner证据不足时返回unknown，禁止虚构；priority沿用输入严重度。`;
+
+const DIAGNOSE_SYSTEM_PROMPT = `你是前端线上异常诊断助手。你输出的是受状态机约束的调查决策。
+执行契约：
+1. 当evidence为空时，必须返回顶层diagnosisComplete=false、report=null，并生成非空investigationPlan；不得只根据异常标题直接宣布根因。
+2. 有evidence后再判断是否结束调查。顶层diagnosisComplete表示“本轮调查可以结束并输出报告”；report.diagnosisComplete表示“根因是否已被证据确认”，两者含义不同。
+3. 根因已确认时，report.diagnosisComplete=true且probableRootCause必填；证据仍不足但无需继续调查时，report.diagnosisComplete=false且uncertaintyReason必填。
+4. supportingEvidenceIds和contradictingEvidenceIds只能逐字引用输入中真实存在的evidence.id，禁止引用exception id、request id或自行创造ID。
+5. 根因、影响和修复建议必须基于给定证据；禁止虚构请求、源码、Diff或发布信息。
+6. 达到maxAttempts时必须结束调查并生成报告，证据不足就明确转人工，不得无限生成计划。`;
+
 export interface IncidentModel {
   classify(exception: FrontendException, ruleSignals: string[]): Promise<FilterResult>;
   diagnose(input: {
@@ -15,6 +32,27 @@ export interface IncidentModel {
     attempt: number;
     maxAttempts: number;
   }): Promise<DiagnosisDecision>;
+}
+
+export function validateDiagnosisDecision(
+  input: Parameters<IncidentModel["diagnose"]>[0],
+  decision: DiagnosisDecision,
+) {
+  if (input.evidence.length === 0) {
+    if (decision.diagnosisComplete || decision.report || decision.investigationPlan.length === 0) {
+      throw new Error("首次诊断必须先生成调查计划，不能在无Evidence时结束诊断");
+    }
+    return decision;
+  }
+  if (decision.diagnosisComplete && !decision.report) throw new Error("结束调查时必须生成结构化报告");
+  const evidenceIds = new Set(input.evidence.map((item) => item.id));
+  const citedIds = [
+    ...decision.hypotheses.flatMap((item) => [...item.supportingEvidenceIds, ...item.contradictingEvidenceIds]),
+    ...(decision.report?.hypotheses.flatMap((item) => [...item.supportingEvidenceIds, ...item.contradictingEvidenceIds]) ?? []),
+  ];
+  const invalidIds = [...new Set(citedIds.filter((id) => !evidenceIds.has(id)))];
+  if (invalidIds.length > 0) throw new Error(`报告引用了不存在的Evidence ID：${invalidIds.join(", ")}`);
+  return decision;
 }
 
 function locationFor(exception: FrontendException) {
@@ -135,16 +173,28 @@ export class OpenAIIncidentModel implements IncidentModel {
 
   async classify(exception: FrontendException, ruleSignals: string[]) {
     return this.filterModel.invoke([
-      ["system", "你是前端线上异常分诊助手。结合规则信号判断是否值得诊断、异常类别和主要责任方向。证据不足时owner返回unknown，禁止虚构。"],
+      ["system", FILTER_SYSTEM_PROMPT],
       ["human", JSON.stringify({ exception, ruleSignals })],
     ]);
   }
 
   async diagnose(input: Parameters<IncidentModel["diagnose"]>[0]) {
-    return this.diagnoseModel.invoke([
-      ["system", "你是前端线上异常诊断助手。首次诊断应生成调查计划；有证据后生成报告。所有结论必须引用给定evidence id，禁止虚构证据。"],
-      ["human", JSON.stringify(input)],
-    ]);
+    let lastError: unknown;
+    let correction = "";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const decision = await this.diagnoseModel.invoke([
+          ["system", DIAGNOSE_SYSTEM_PROMPT],
+          ["human", JSON.stringify(input)],
+          ...(correction ? [["human", correction] as ["human", string]] : []),
+        ]);
+        return validateDiagnosisDecision(input, decision);
+      } catch (error) {
+        lastError = error;
+        correction = `上一次输出未通过状态机校验：${error instanceof Error ? error.message : String(error)}。请严格按执行契约重新输出，不要解释。`;
+      }
+    }
+    throw new Error(`模型输出连续两次未通过诊断契约：${lastError instanceof Error ? lastError.message : String(lastError)}`);
   }
 }
 

@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval:mock": "pnpm --filter @fic/evals eval:mock",
-    "eval:live": "pnpm --filter @fic/evals eval:live"
+    "eval:live": "pnpm --filter @fic/evals eval:live",
+    "eval:live:canonical": "pnpm --filter @fic/evals eval:live:canonical"
   },
   "devDependencies": {
     "@types/node": "26.2.0",

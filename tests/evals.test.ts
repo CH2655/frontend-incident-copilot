@@ -8,6 +8,7 @@ describe("agent golden evaluation", () => {
 
     expect(summary.totalCases).toBe(goldenEvaluationCases.length);
     expect(summary.totalCases).toBe(10);
+    expect(summary.modelInvocations).toBe(24);
     expect(summary.metrics.evidenceCitationValidity).toBe(1);
     expect(summary.results.find((item) => item.caseId === "order-null-guard-testing")?.passed).toBe(true);
     expect(summary.results.find((item) => item.caseId === "api-contract-production")?.scores.owner).toBe(0);

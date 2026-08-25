@@ -10,7 +10,8 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "eval:mock": "tsx src/cli.ts --model=mock",
-    "eval:live": "tsx src/cli.ts --model=openai"
+    "eval:live": "tsx src/cli.ts --model=openai --output=../../eval-results/live-latest.json",
+    "eval:live:canonical": "tsx src/cli.ts --model=openai --suite=canonical --output=../../eval-results/live-canonical-latest.json"
   },
   "dependencies": {
     "@fic/domain": "workspace:*",

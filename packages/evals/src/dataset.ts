@@ -170,3 +170,5 @@ export const goldenEvaluationCases: EvaluationCase[] = [
     expected: opaqueScriptExpectation,
   },
 ].map((item) => EvaluationCaseSchema.parse(item));
+
+export const canonicalEvaluationCases = goldenEvaluationCases.slice(0, 4);

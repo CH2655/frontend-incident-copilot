@@ -55,3 +55,25 @@ pnpm eval:live
 ```
 
 真实模型结果只有在样本扩展为脱敏线上故障、由人工复核标签，并记录模型版本与Prompt版本后，才能用于简历或生产效果说明。
+
+## 百炼真实模型基线
+
+使用`qwen3.7-max`对`golden-v1`执行了首轮真实模型评测：
+
+```text
+Cases                      10
+Logical model invocations  20
+Strict pass rate           20.0%
+Overall score              69.4%
+Evidence citation validity 91.7%
+Average latency            55.9s/case
+Brier score                0.010
+```
+
+首轮暴露出三类通用问题：模型会在`Script error`场景取证前直接忽略；部分报告标记诊断完成但没有明确根因；少量报告引用exception id而不是Trace生成的Evidence ID。
+
+Prompt v2增加了状态机语义说明、无证据时必须先调查、Evidence ID白名单校验和一次语义纠错重试。为了控制Token，先在4条核心故障族上复测：同一核心子集综合得分由63.4%提升到77.4%，Chunk场景由77%提升到91%，接口契约场景由77.3%提升到96%；但平均延迟由69.2秒升至105.4秒，逻辑模型调用由10次升至14次。
+
+这里的“逻辑模型调用”统计StateGraph对`classify/diagnose`的调用，不等于供应商HTTP请求数；结构化输出库重试和一次语义纠错可能产生额外请求。当前尚未采集供应商返回的精确Token Usage，因此不虚构Token成本数据。
+
+这说明严格契约提高了输出可靠性，但增加了延迟和潜在Token消耗。当前仍需改进订单空值场景的证据引用，以及不透明脚本的类别和补充观测建议。项目不会把核心子集结果与10条全量结果混为同一组指标。

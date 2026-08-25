@@ -125,6 +125,13 @@ export const DiagnosticReportSchema = z.object({
   hypotheses: z.array(DiagnosisHypothesisSchema),
   recommendedActions: z.array(RecommendedActionSchema),
   generatedAt: z.string(),
+}).superRefine((report, context) => {
+  if (report.diagnosisComplete && !report.probableRootCause?.trim()) {
+    context.addIssue({ code: "custom", path: ["probableRootCause"], message: "诊断完成时必须提供明确根因" });
+  }
+  if (!report.diagnosisComplete && !report.uncertaintyReason?.trim()) {
+    context.addIssue({ code: "custom", path: ["uncertaintyReason"], message: "诊断未完成时必须说明证据缺口" });
+  }
 });
 export type DiagnosticReport = z.infer<typeof DiagnosticReportSchema>;
 
