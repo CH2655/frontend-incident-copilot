@@ -1,5 +1,6 @@
 import type { IncidentModel } from "../model.js";
 import type { IncidentStateType } from "../state.js";
+import type { FilterResult } from "@fic/domain";
 
 const severityRank = { P0: 0, P1: 1, P2: 2, P3: 3 } as const;
 const frontendPatterns = ["TypeError", "ReferenceError", "ChunkLoadError", "UnhandledPromiseRejection", "Script error"];
@@ -19,7 +20,8 @@ export function createFilterNode(model: IncidentModel) {
     }
     const remaining = state.exceptions.filter((item) => item.id !== selected.id);
     if (selected.environment !== "production" || selected.status !== "pending") {
-      return { exceptions: remaining, currentException: selected, filterResult: { shouldProcess: false, category: "unknown", owner: "unknown", priority: selected.severity, confidence: 1, needsMoreContext: false, reason: "非生产环境或异常已结束", matchedSignals: [] }, status: "notifying", events: event(state, "filter.ignored", "规则过滤：无需诊断", { exceptionId: selected.id }) };
+      const filterResult: FilterResult = { shouldProcess: false, category: "unknown", owner: "unknown", priority: selected.severity, confidence: 1, needsMoreContext: false, reason: "非生产环境或异常已结束", matchedSignals: [] };
+      return { exceptions: remaining, currentException: selected, filterResult, status: "notifying", events: event(state, "filter.ignored", "规则过滤：无需诊断", filterResult) };
     }
     const signals = frontendPatterns.filter((pattern) => `${selected.type} ${selected.message}`.includes(pattern));
     const result = await model.classify(selected, signals);

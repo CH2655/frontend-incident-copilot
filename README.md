@@ -134,11 +134,12 @@ apps/demo-shop        可真实上报Sentry的故障实验商城
 packages/domain       Zod Schema与领域类型
 packages/providers    Mock/Sentry/GitHub/飞书Provider
 packages/workflow     LangGraph State、节点、路由与模型适配
+packages/evals        黄金样本、完整工作流Runner与多维评分器
 tests                 Workflow集成测试
 docs                  架构说明与面试演示脚本
 ```
 
-更多设计取舍见[线上架构与关键设计](docs/architecture.md)，面试演示步骤见[三分钟演示脚本](docs/demo-script.md)。
+更多设计取舍见[线上架构与关键设计](docs/architecture.md)，评测口径见[Agent评测说明](docs/evaluation.md)，面试演示步骤见[三分钟演示脚本](docs/demo-script.md)。
 
 ## 验证
 
@@ -146,6 +147,11 @@ docs                  架构说明与面试演示脚本
 pnpm test
 pnpm typecheck
 pnpm build
+pnpm eval:mock
 ```
+
+`pnpm eval:mock`会用10条黄金回归用例执行完整StateGraph，并计算严格通过率、综合得分、分类/责任方准确率、根因与建议关键词召回、证据覆盖、证据引用有效性、延迟和Brier Score。`pnpm eval:live`会调用配置的OpenAI兼容模型并产生费用，只应在明确需要真实模型评测时运行。
+
+当前`golden-v1`的Mock回归基线为：严格通过率80%、综合得分96%、证据引用有效性100%。这组数字用于验证评测链路和暴露已知差距，不代表生产AI准确率；可用于简历的数据应来自扩大后的真实脱敏样本和人工复核。
 
 当前版本不会自动修改代码、创建PR或回滚发布；低置信度、证据不足或人工驳回的报告不会发送外部通知。

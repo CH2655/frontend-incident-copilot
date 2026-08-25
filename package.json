@@ -13,16 +13,18 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "eval:mock": "pnpm --filter @fic/evals eval:mock",
+    "eval:live": "pnpm --filter @fic/evals eval:live"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "eslint": "latest",
-    "prettier": "latest",
-    "tsup": "latest",
-    "tsx": "latest",
-    "turbo": "latest",
-    "typescript": "latest",
-    "vitest": "latest"
+    "@types/node": "26.2.0",
+    "eslint": "10.8.1",
+    "prettier": "3.9.6",
+    "tsup": "8.5.1",
+    "tsx": "4.23.12",
+    "turbo": "2.10.10",
+    "typescript": "7.0.2",
+    "vitest": "4.1.10"
   }
 }

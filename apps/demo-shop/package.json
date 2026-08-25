@@ -9,16 +9,16 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@sentry/react": "latest",
-    "react": "latest",
-    "react-dom": "latest"
+    "@sentry/react": "10.70.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@sentry/vite-plugin": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "@vitejs/plugin-react": "latest",
-    "typescript": "latest",
-    "vite": "latest"
+    "@sentry/vite-plugin": "5.4.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "typescript": "7.0.2",
+    "vite": "8.2.1"
   }
 }

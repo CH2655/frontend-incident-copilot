@@ -13,11 +13,11 @@
   "dependencies": {
     "@fic/domain": "workspace:*",
     "@fic/providers": "workspace:*",
-    "@langchain/langgraph": "latest",
-    "@langchain/openai": "latest",
-    "zod": "latest"
+    "@langchain/langgraph": "1.4.10",
+    "@langchain/openai": "1.5.8",
+    "zod": "4.4.3"
   },
   "devDependencies": {
-    "typescript": "latest"
+    "typescript": "7.0.2"
   }
 }

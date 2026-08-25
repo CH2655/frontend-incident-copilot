@@ -9,34 +9,34 @@ importers:
   .:
     devDependencies:
       '@types/node':
-        specifier: latest
+        specifier: 26.2.0
         version: 26.2.0
       eslint:
-        specifier: latest
+        specifier: 10.8.1
         version: 10.8.1
       prettier:
-        specifier: latest
+        specifier: 3.9.6
         version: 3.9.6
       tsup:
-        specifier: latest
+        specifier: 8.5.1
         version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@7.0.2)
       tsx:
-        specifier: latest
+        specifier: 4.23.12
         version: 4.23.12
       turbo:
-        specifier: latest
+        specifier: 2.10.10
         version: 2.10.10
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
       vitest:
-        specifier: latest
+        specifier: 4.1.10
         version: 4.1.10(@types/node@26.2.0)(vite@8.2.1(@types/node@26.2.0)(esbuild@0.27.7)(tsx@4.23.12))
 
   apps/api:
     dependencies:
       '@fastify/cors':
-        specifier: latest
+        specifier: 11.3.0
         version: 11.3.0
       '@fic/domain':
         specifier: workspace:*
@@ -48,72 +48,72 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workflow
       '@langchain/langgraph':
-        specifier: latest
+        specifier: 1.4.10
         version: 1.4.10(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3)))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.4.3)
       '@langchain/langgraph-checkpoint-postgres':
-        specifier: latest
+        specifier: 1.0.4
         version: 1.0.4(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3)))(@langchain/langgraph-checkpoint@1.1.3(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3))))
       bullmq:
-        specifier: latest
+        specifier: 6.1.2
         version: 6.1.2(ioredis@6.0.0)(pg@8.23.0)
       dotenv:
-        specifier: latest
+        specifier: 17.4.2
         version: 17.4.2
       fastify:
-        specifier: latest
+        specifier: 5.12.0
         version: 5.12.0
       ioredis:
-        specifier: latest
+        specifier: 6.0.0
         version: 6.0.0
       pg:
-        specifier: latest
+        specifier: 8.23.0
         version: 8.23.0
       pino:
-        specifier: latest
+        specifier: 10.3.1
         version: 10.3.1
     devDependencies:
       '@types/pg':
-        specifier: latest
+        specifier: 8.23.1
         version: 8.23.1
       tsup:
-        specifier: latest
+        specifier: 8.5.1
         version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@7.0.2)
       tsx:
-        specifier: latest
+        specifier: 4.23.12
         version: 4.23.12
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
 
   apps/demo-shop:
     dependencies:
       '@sentry/react':
-        specifier: latest
+        specifier: 10.70.0
         version: 10.70.0(react@19.2.8)
       react:
-        specifier: latest
+        specifier: 19.2.8
         version: 19.2.8
       react-dom:
-        specifier: latest
+        specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
     devDependencies:
       '@sentry/vite-plugin':
-        specifier: latest
+        specifier: 5.4.0
         version: 5.4.0(rollup@4.62.4)
       '@types/react':
-        specifier: latest
+        specifier: 19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: latest
+        specifier: 19.2.4
         version: 19.2.4(@types/react@19.2.18)
       '@vitejs/plugin-react':
-        specifier: latest
+        specifier: 6.0.5
         version: 6.0.5(vite@8.2.1(@types/node@26.2.0)(esbuild@0.28.2)(tsx@4.23.12))
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
       vite:
-        specifier: latest
+        specifier: 8.2.1
         version: 8.2.1(@types/node@26.2.0)(esbuild@0.28.2)(tsx@4.23.12)
 
   apps/web:
@@ -122,39 +122,67 @@ importers:
         specifier: workspace:*
         version: link:../../packages/domain
       '@vitejs/plugin-react':
-        specifier: latest
+        specifier: 6.0.5
         version: 6.0.5(vite@8.2.1(@types/node@26.2.0)(esbuild@0.28.2)(tsx@4.23.12))
       lucide-react:
-        specifier: latest
+        specifier: 1.31.0
         version: 1.31.0(react@19.2.8)
       react:
-        specifier: latest
+        specifier: 19.2.8
         version: 19.2.8
       react-dom:
-        specifier: latest
+        specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
       vite:
-        specifier: latest
+        specifier: 8.2.1
         version: 8.2.1(@types/node@26.2.0)(esbuild@0.28.2)(tsx@4.23.12)
     devDependencies:
       '@types/react':
-        specifier: latest
+        specifier: 19.2.18
         version: 19.2.18
       '@types/react-dom':
-        specifier: latest
+        specifier: 19.2.4
         version: 19.2.4(@types/react@19.2.18)
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
 
   packages/domain:
     dependencies:
       zod:
-        specifier: latest
+        specifier: 4.4.3
         version: 4.4.3
     devDependencies:
       typescript:
-        specifier: latest
+        specifier: 7.0.2
+        version: 7.0.2
+
+  packages/evals:
+    dependencies:
+      '@fic/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@fic/providers':
+        specifier: workspace:*
+        version: link:../providers
+      '@fic/workflow':
+        specifier: workspace:*
+        version: link:../workflow
+      '@langchain/langgraph':
+        specifier: 1.4.10
+        version: 1.4.10(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3)))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.4.3)
+      dotenv:
+        specifier: 17.4.2
+        version: 17.4.2
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      tsx:
+        specifier: 4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: 7.0.2
         version: 7.0.2
 
   packages/providers:
@@ -164,7 +192,7 @@ importers:
         version: link:../domain
     devDependencies:
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
 
   packages/workflow:
@@ -176,17 +204,17 @@ importers:
         specifier: workspace:*
         version: link:../providers
       '@langchain/langgraph':
-        specifier: latest
+        specifier: 1.4.10
         version: 1.4.10(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3)))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.4.3)
       '@langchain/openai':
-        specifier: latest
+        specifier: 1.5.8
         version: 1.5.8(@langchain/core@1.2.8(openai@6.49.0(zod@4.4.3)))
       zod:
-        specifier: latest
+        specifier: 4.4.3
         version: 4.4.3
     devDependencies:
       typescript:
-        specifier: latest
+        specifier: 7.0.2
         version: 7.0.2
 
 packages:
