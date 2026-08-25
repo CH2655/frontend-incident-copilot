@@ -1,5 +1,7 @@
 # 三分钟面试演示脚本
 
+演示前用唯一`VITE_SENTRY_RELEASE`执行`pnpm release:demo-shop`，再用`pnpm --filter @fic/demo-shop preview`启动与Source Map匹配的生产产物。确保该Release对应的Commit已推送到GitHub，否则Agent无法读取同版本源码。
+
 1. 打开Demo Shop（5174），说明它是一个配置了Release和Source Map的真实前端应用。
 2. 点击“订单详情白屏”，展示浏览器真实执行空值访问并将Event发给Sentry。
 3. 打开Sentry Issue，说明Event如何聚合，并展示Release、原始源码堆栈和影响用户。

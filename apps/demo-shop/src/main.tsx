@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/react";
 import "./styles.css";
 
 const release = import.meta.env.VITE_SENTRY_RELEASE || "demo-shop@local";
+const releaseCommit = import.meta.env.VITE_RELEASE_COMMIT || "unknown";
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 const sentryEnvironment = import.meta.env.VITE_SENTRY_ENVIRONMENT || (import.meta.env.MODE === "production" ? "production" : "testing");
 const errorSampleRate = Number(import.meta.env.VITE_SENTRY_ERROR_SAMPLE_RATE ?? 1);
@@ -20,7 +21,7 @@ if (dsn) {
     debug: sentryDebug,
     sendDefaultPii: false,
     beforeSend(event) {
-      event.tags = { ...event.tags, demo: "frontend-incident-copilot" };
+      event.tags = { ...event.tags, demo: "frontend-incident-copilot", "release.commit": releaseCommit };
       return event;
     },
   });
@@ -82,7 +83,7 @@ function App() {
   }
   return <main>
     <header><div><span className="logo">DS</span><strong>Demo Shop</strong></div><span className={dsn ? "connected" : "offline"}>{dsn ? "Sentry已连接" : "本地演示"}</span></header>
-    <section className="intro"><p>INCIDENT LAB · {release}</p><h1>前端故障实验商店</h1><span>点击场景会执行真实的错误代码；页面保留用于观察上报结果。</span></section>
+    <section className="intro"><p>INCIDENT LAB · {release} · {releaseCommit.slice(0, 8)}</p><h1>前端故障实验商店</h1><span>点击场景会执行真实的错误代码；页面保留用于观察上报结果。</span></section>
     <section className="scenarios">{scenarios.map((scenario) => <article key={scenario.id}>
       <div className="card-top"><span>{scenario.level}</span><code>{scenario.route}</code></div>
       <h2>{scenario.title}</h2><p>{scenario.description}</p>

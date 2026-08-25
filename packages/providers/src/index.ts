@@ -40,7 +40,7 @@ export interface GitChange {
 
 export interface ReleaseInfo {
   release: string;
-  commit: string;
+  commit?: string;
   deployedAt: string;
   previousRelease?: string;
 }
@@ -352,12 +352,19 @@ export function createMockProviderRegistry(): ProviderRegistry {
         }
         case "source_code": {
           const filePath = String(request.parameters.filePath ?? "");
-          const result = await registry.git.getFile({ release: exception.release, filePath });
-          return [evidence(request, "source_code", "git", result ? `读取线上版本源码 ${filePath}` : "未找到对应源码", { filePath, source: result })];
+          const releaseInfo = await registry.releases.getByRelease(exception.release);
+          const releaseRef = exception.tags["release.commit"] ?? releaseInfo?.commit ?? exception.release;
+          const result = await registry.git.getFile({ release: releaseRef, filePath });
+          return [evidence(request, "source_code", "git", result ? `读取线上版本源码 ${filePath}` : "未找到对应源码", { filePath, releaseRef, source: result })];
         }
         case "git_diff": {
           const filePath = String(request.parameters.filePath ?? "");
-          const result = await registry.git.compareReleases({ baseRelease: exception.previousRelease, currentRelease: exception.release, filePath });
+          const releaseInfo = await registry.releases.getByRelease(exception.release);
+          const previousRelease = exception.previousRelease ?? releaseInfo?.previousRelease;
+          const previousReleaseInfo = previousRelease ? await registry.releases.getByRelease(previousRelease) : null;
+          const currentRelease = exception.tags["release.commit"] ?? releaseInfo?.commit ?? exception.release;
+          const baseRelease = exception.tags["release.previous_commit"] ?? previousReleaseInfo?.commit ?? previousRelease;
+          const result = await registry.git.compareReleases({ baseRelease, currentRelease, filePath });
           return [evidence(request, "git_change", "git", `发现${result.length}条相关代码变更`, result)];
         }
         case "release": {
@@ -450,6 +457,7 @@ export interface SentryProviderConfig {
 export class SentryProvider implements ExceptionProvider, SourceMapProvider, BreadcrumbProvider, ReleaseProvider, SentryWebhookIngestor {
   private exceptions = new Map<string, FrontendException>();
   private eventsBySession = new Map<string, JsonRecord>();
+  private releases = new Map<string, ReleaseInfo | null>();
 
   constructor(private readonly config: SentryProviderConfig) {}
 
@@ -573,11 +581,24 @@ export class SentryProvider implements ExceptionProvider, SourceMapProvider, Bre
   }
 
   async getByRelease(release: string): Promise<ReleaseInfo | null> {
+    if (this.releases.has(release)) return structuredClone(this.releases.get(release) ?? null);
     try {
       const data = await this.request(`/organizations/${encodeURIComponent(this.config.organization)}/releases/${encodeURIComponent(release)}/`);
-      const lastDeploy = record(Array.isArray(data.deploys) ? data.deploys.at(-1) : undefined);
-      return { release, commit: textValue(data.version, release)!, deployedAt: textValue(lastDeploy.dateFinished, data.dateReleased, data.dateCreated, new Date().toISOString())! };
-    } catch { return null; }
+      const lastDeploy = record(data.lastDeploy ?? (Array.isArray(data.deploys) ? data.deploys.at(-1) : undefined));
+      const lastCommit = record(data.lastCommit);
+      const previousRelease = record(data.previousRelease);
+      const result: ReleaseInfo = {
+        release,
+        deployedAt: textValue(lastDeploy.dateFinished, lastDeploy.dateStarted, data.dateReleased, data.dateCreated, new Date().toISOString())!,
+        ...(textValue(lastCommit.id, lastCommit.key, data.ref) ? { commit: textValue(lastCommit.id, lastCommit.key, data.ref)! } : {}),
+        ...(textValue(previousRelease.version, typeof data.previousRelease === "string" ? data.previousRelease : undefined) ? { previousRelease: textValue(previousRelease.version, data.previousRelease)! } : {}),
+      };
+      this.releases.set(release, result);
+      return structuredClone(result);
+    } catch {
+      this.releases.set(release, null);
+      return null;
+    }
   }
 }
 
@@ -592,7 +613,13 @@ export class GitHubProvider implements GitProvider {
   constructor(private readonly config: GitHubProviderConfig) {}
   private ref(release: string | undefined) { return release ? this.config.releaseRefMap?.[release] ?? release.replace(/^[^@]+@/, "v") : undefined; }
   private sourcePath(filePath: string) {
-    const normalized = filePath.replace(/^webpack:\/\/[^/]*\//, "").replace(/^\/+/, "");
+    const withoutQuery = filePath.split(/[?#]/, 1)[0] ?? filePath;
+    const normalized = withoutQuery
+      .replace(/^(?:webpack|vite):\/\/[^/]*\//, "")
+      .replace(/^app:\/\/\//, "")
+      .replace(/^file:\/\/\//, "")
+      .replace(/^(?:\.\.\/)+/, "")
+      .replace(/^\/+/, "");
     const root = this.config.sourceRoot?.replace(/^\/+|\/+$/g, "");
     if (!root || normalized.startsWith(`${root}/`)) return normalized;
     return `${root}/${normalized}`;
@@ -615,8 +642,20 @@ export class GitHubProvider implements GitProvider {
   async compareReleases(input: { baseRelease?: string; currentRelease: string; filePath?: string }): Promise<GitChange[]> {
     const base = this.ref(input.baseRelease);
     const head = this.ref(input.currentRelease);
-    if (!base || !head) return [];
+    if (!head) return [];
     const sourcePath = input.filePath ? this.sourcePath(input.filePath) : undefined;
+    if (!base) {
+      const commit = record(await this.request(`/commits/${encodeURIComponent(head)}`));
+      const commitData = record(commit.commit);
+      const files = Array.isArray(commit.files) ? commit.files.map(record) : [];
+      return files.filter((file) => !sourcePath || file.filename === sourcePath).map((file) => ({
+        commit: textValue(commit.sha, head)!,
+        author: textValue(record(commit.author).login, record(commitData.author).name, "unknown")!,
+        message: textValue(commitData.message, "release change")!,
+        filePath: textValue(file.filename, sourcePath, "unknown")!,
+        diff: textValue(file.patch, "Binary or oversized diff")!,
+      }));
+    }
     const data = record(await this.request(`/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`));
     const commits = Array.isArray(data.commits) ? data.commits.map(record) : [];
     const files = Array.isArray(data.files) ? data.files.map(record) : [];

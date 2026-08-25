@@ -77,6 +77,17 @@ VITE_SENTRY_DSN=https://xxx@sentry.io/xxx
 VITE_SENTRY_RELEASE=demo-shop@1.0.0
 ```
 
+普通`pnpm build`不生成也不上传Source Map。发布Demo Shop时使用专用命令：
+
+```bash
+pnpm release:demo-shop
+pnpm --filter @fic/demo-shop preview
+```
+
+第一条命令会上传hidden Source Map、创建并finalize `VITE_SENTRY_RELEASE`，同时将当前Git HEAD与Release关联；第二条命令在5174端口启动与上传产物一致的生产构建，用于验证解混淆。如果CI构建不包含`.git`，通过`VITE_RELEASE_COMMIT`传入完整Commit SHA。上传后会删除构建目录中的`.map`文件，不会将Source Map公开部署到CDN。
+
+浏览器事件同时携带`release.commit`标签。Agent优先用该Commit读取GitHub线上版本源码；如果Sentry Release已关联代码库，也会从Release详情中读取`lastCommit`作为后备。
+
 生产环境未配置Webhook Secret时会拒绝未签名请求。Webhook只负责触发，Agent会通过Sentry API读取推荐Event的完整堆栈、Breadcrumb、Tags和Release上下文。
 
 ## 接入GitHub和飞书
@@ -89,7 +100,7 @@ RELEASE_REF_MAP={"demo-shop@1.0.0":"v1.0.0","demo-shop@0.9.0":"v0.9.0"}
 FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/xxx
 ```
 
-`RELEASE_REF_MAP`用于把Sentry Release映射为Git Tag或Commit，`GITHUB_SOURCE_ROOT`用于将Sentry源码路径映射到Monorepo子目录。真实Provider会读取线上版本源码、比较前后Release，并将Diff作为诊断证据。飞书只接收人工批准后的报告。
+`GITHUB_SOURCE_ROOT`用于将Sentry源码路径映射到Monorepo子目录。Agent优先使用事件中的`release.commit`和Sentry Release `lastCommit`；`RELEASE_REF_MAP`只是旧Release未关联Commit时的兼容方案。真实Provider会读取线上版本源码、比较前后Release，并将Diff作为诊断证据；如果没有上一Release，则至少读取当前Commit自身的文件变更。飞书只接收人工批准后的报告。
 
 ## 模型
 

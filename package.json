@@ -11,6 +11,7 @@
     "dev": "turbo dev --parallel",
     "dev:webhook-gateway": "pnpm --filter @fic/api dev:webhook-gateway",
     "build": "turbo build",
+    "release:demo-shop": "pnpm --filter @fic/demo-shop release",
     "typecheck": "turbo typecheck",
     "test": "vitest run",
     "test:watch": "vitest",

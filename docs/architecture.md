@@ -28,8 +28,8 @@ Webhook幂等键：`projectId:issueId或fingerprint:release:action`。
 
 `createProviderRegistryFromEnv()`先创建Mock Registry，再根据环境变量覆盖真实Provider：
 
-- Sentry：Issue/Event、已解混淆堆栈、Breadcrumb、网络上下文、Release。
-- GitHub：指定Release Ref对应的源码及前后版本Diff。
+- Sentry：Issue/Event、Source Map解混淆堆栈、Breadcrumb、网络上下文、Release及`lastCommit`。
+- GitHub：按事件`release.commit`或Sentry Release `lastCommit`读取对应版本源码及前后版本Diff。
 - 飞书：Interactive Card通知。
 
 StateGraph不依赖具体外部平台，因此更换GitLab、企业微信或自建监控时只需要实现Provider接口。

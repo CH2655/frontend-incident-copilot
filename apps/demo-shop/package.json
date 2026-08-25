@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "tsc -b && vite build",
+    "release": "tsc -b && SENTRY_UPLOAD_SOURCEMAPS=true vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5174",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
