@@ -72,7 +72,9 @@ export const InvestigationRequestSchema = z.object({
   id: z.string(),
   type: InvestigationTypeSchema,
   reason: z.string(),
-  parameters: z.record(z.string(), z.unknown()),
+  parameters: z.object({
+    filePath: z.string().optional(),
+  }),
 });
 export type InvestigationRequest = z.infer<typeof InvestigationRequestSchema>;
 

@@ -73,11 +73,12 @@ VITE_SENTRY_RELEASE=demo-shop@1.0.0
 ```env
 GITHUB_TOKEN=github_pat_xxx
 GITHUB_REPOSITORY=owner/repository
+GITHUB_SOURCE_ROOT=apps/demo-shop
 RELEASE_REF_MAP={"demo-shop@1.0.0":"v1.0.0","demo-shop@0.9.0":"v0.9.0"}
 FEISHU_WEBHOOK_URL=https://open.feishu.cn/open-apis/bot/v2/hook/xxx
 ```
 
-`RELEASE_REF_MAP`用于把Sentry Release映射为Git Tag或Commit。真实Provider会读取线上版本源码、比较前后Release，并将Diff作为诊断证据。飞书只接收人工批准后的报告。
+`RELEASE_REF_MAP`用于把Sentry Release映射为Git Tag或Commit，`GITHUB_SOURCE_ROOT`用于将Sentry源码路径映射到Monorepo子目录。真实Provider会读取线上版本源码、比较前后Release，并将Diff作为诊断证据。飞书只接收人工批准后的报告。
 
 ## 模型
 

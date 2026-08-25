@@ -42,6 +42,28 @@ describe("frontend incident workflow", () => {
     expect(scriptError?.outcome).toBe("transferred");
   });
 
+  it("shouldProcess为true时即使责任方未知也继续取证", async () => {
+    const providers = createMockProviderRegistry();
+    const [exception] = await providers.exceptions.listPending();
+    const model = new MockIncidentModel();
+    model.classify = async (input, ruleSignals) => ({
+      ...await new MockIncidentModel().classify(input, ruleSignals),
+      owner: "unknown",
+      needsMoreContext: true,
+    });
+    const graph = createIncidentGraph(providers, model);
+    const state = await graph.invoke(createInitialState("test-unknown-owner", [exception!]), {
+      configurable: { thread_id: "test-unknown-owner" },
+      recursionLimit: 30,
+    });
+
+    expect(state.events.map((event) => event.type)).toEqual(expect.arrayContaining([
+      "diagnose.plan_created",
+      "trace.completed",
+      "diagnose.completed",
+    ]));
+  });
+
   it("报告需要人工批准时暂停，并可从检查点恢复后通知", async () => {
     const providers = createMockProviderRegistry();
     const [exception] = await providers.exceptions.listPending();

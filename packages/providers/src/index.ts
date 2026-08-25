@@ -586,11 +586,17 @@ export class SentryNetworkProvider implements NetworkProvider {
   listBySession(sessionId: string) { return this.sentry.listBySessionNetwork(sessionId); }
 }
 
-export interface GitHubProviderConfig { token: string; repository: string; releaseRefMap?: Record<string, string>; }
+export interface GitHubProviderConfig { token: string; repository: string; releaseRefMap?: Record<string, string>; sourceRoot?: string; }
 
 export class GitHubProvider implements GitProvider {
   constructor(private readonly config: GitHubProviderConfig) {}
   private ref(release: string | undefined) { return release ? this.config.releaseRefMap?.[release] ?? release.replace(/^[^@]+@/, "v") : undefined; }
+  private sourcePath(filePath: string) {
+    const normalized = filePath.replace(/^webpack:\/\/[^/]*\//, "").replace(/^\/+/, "");
+    const root = this.config.sourceRoot?.replace(/^\/+|\/+$/g, "");
+    if (!root || normalized.startsWith(`${root}/`)) return normalized;
+    return `${root}/${normalized}`;
+  }
   private async request(path: string): Promise<any> {
     const response = await fetch(`https://api.github.com/repos/${this.config.repository}${path}`, {
       headers: { Authorization: `Bearer ${this.config.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
@@ -601,7 +607,8 @@ export class GitHubProvider implements GitProvider {
   }
   async getFile({ release, filePath }: { release: string; filePath: string }): Promise<string | null> {
     try {
-      const data = record(await this.request(`/contents/${filePath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(this.ref(release) ?? release)}`));
+      const sourcePath = this.sourcePath(filePath);
+      const data = record(await this.request(`/contents/${sourcePath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(this.ref(release) ?? release)}`));
       return typeof data.content === "string" ? Buffer.from(data.content, "base64").toString("utf8") : null;
     } catch { return null; }
   }
@@ -609,15 +616,16 @@ export class GitHubProvider implements GitProvider {
     const base = this.ref(input.baseRelease);
     const head = this.ref(input.currentRelease);
     if (!base || !head) return [];
+    const sourcePath = input.filePath ? this.sourcePath(input.filePath) : undefined;
     const data = record(await this.request(`/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`));
     const commits = Array.isArray(data.commits) ? data.commits.map(record) : [];
     const files = Array.isArray(data.files) ? data.files.map(record) : [];
-    return files.filter((file) => !input.filePath || file.filename === input.filePath).map((file) => {
+    return files.filter((file) => !sourcePath || file.filename === sourcePath).map((file) => {
       const commit = record(commits.at(-1));
       const commitData = record(commit.commit);
       return {
         commit: textValue(commit.sha, head)!, author: textValue(record(commit.author).login, record(commitData.author).name, "unknown")!,
-        message: textValue(commitData.message, "release change")!, filePath: textValue(file.filename, input.filePath, "unknown")!, diff: textValue(file.patch, "Binary or oversized diff")!,
+        message: textValue(commitData.message, "release change")!, filePath: textValue(file.filename, sourcePath, "unknown")!, diff: textValue(file.patch, "Binary or oversized diff")!,
       };
     });
   }
@@ -657,7 +665,7 @@ export function createProviderRegistryFromEnv(env: NodeJS.ProcessEnv = process.e
     registry.releases = sentry;
     registry.sentryWebhook = sentry;
   }
-  if (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) registry.git = new GitHubProvider({ token: env.GITHUB_TOKEN, repository: env.GITHUB_REPOSITORY, releaseRefMap: parseReleaseRefMap(env.RELEASE_REF_MAP) });
+  if (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) registry.git = new GitHubProvider({ token: env.GITHUB_TOKEN, repository: env.GITHUB_REPOSITORY, releaseRefMap: parseReleaseRefMap(env.RELEASE_REF_MAP), sourceRoot: env.GITHUB_SOURCE_ROOT });
   if (env.FEISHU_WEBHOOK_URL) registry.notifications = new FeishuNotificationProvider(env.FEISHU_WEBHOOK_URL);
   return registry;
 }

@@ -12,7 +12,7 @@ export function createNotifyNode(providers: ProviderRegistry) {
     if (!state.filterResult?.shouldProcess) {
       outcome = "ignored";
       reason = state.filterResult?.reason ?? "无需诊断";
-    } else if (state.filterResult.owner !== "frontend") {
+    } else if (state.filterResult.owner !== "frontend" && !report?.diagnosisComplete) {
       outcome = "transferred";
       reason = `建议转交${state.filterResult.owner}方向：${state.filterResult.reason}`;
     }

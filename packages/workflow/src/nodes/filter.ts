@@ -32,7 +32,7 @@ export function createFilterNode(model: IncidentModel) {
       investigationPlan: [],
       evidence: [],
       diagnosticAttempts: 0,
-      status: result.shouldProcess && result.owner === "frontend" ? "diagnosing" : "notifying",
+      status: result.shouldProcess ? "diagnosing" : "notifying",
       events: event(state, "filter.completed", `${selected.type} 已完成智能分诊`, result),
     };
   };
@@ -40,6 +40,6 @@ export function createFilterNode(model: IncidentModel) {
 
 export function routeAfterFilter(state: IncidentStateType) {
   if (!state.currentException) return "end";
-  if (state.filterResult?.shouldProcess && state.filterResult.owner === "frontend") return "diagnose";
+  if (state.filterResult?.shouldProcess) return "diagnose";
   return "notify";
 }

@@ -22,7 +22,11 @@ export class InProcessWorkflowDispatcher implements WorkflowDispatcher {
   async start(handler: (task: WorkflowTask) => Promise<void>) { this.handler = handler; }
   async dispatch(task: WorkflowTask) {
     if (!this.handler) throw new Error("Workflow dispatcher尚未启动");
-    queueMicrotask(() => void this.handler?.(task));
+    queueMicrotask(() => {
+      void this.handler?.(task).catch((error) => {
+        console.error("in-process workflow failed", { workflowId: task.workflowId, error });
+      });
+    });
   }
   async close() {}
 }
