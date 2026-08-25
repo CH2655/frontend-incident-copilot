@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import type { WorkflowSnapshot } from "@fic/domain";
+import type { ReviewRecord, WorkflowSnapshot } from "@fic/domain";
 
 export interface WorkflowStore {
   readonly kind: "memory" | "postgres";
@@ -8,6 +8,8 @@ export interface WorkflowStore {
   get(workflowId: string): Promise<WorkflowSnapshot | null>;
   list(limit?: number): Promise<WorkflowSnapshot[]>;
   listIds(limit?: number): Promise<string[]>;
+  saveReview(review: ReviewRecord): Promise<void>;
+  listReviews(limit?: number): Promise<ReviewRecord[]>;
   registerWebhook(idempotencyKey: string, payload: unknown): Promise<boolean>;
   close(): Promise<void>;
 }
@@ -15,6 +17,7 @@ export interface WorkflowStore {
 export class MemoryWorkflowStore implements WorkflowStore {
   readonly kind = "memory" as const;
   private workflows = new Map<string, WorkflowSnapshot>();
+  private reviews = new Map<string, ReviewRecord>();
   private webhookKeys = new Set<string>();
   async init() {}
   async save(snapshot: WorkflowSnapshot) { this.workflows.set(snapshot.workflowId, structuredClone(snapshot)); }
@@ -32,6 +35,13 @@ export class MemoryWorkflowStore implements WorkflowStore {
       .sort(([, left], [, right]) => right.startedAt.localeCompare(left.startedAt))
       .slice(0, Math.max(1, Math.min(limit, 100)))
       .map(([workflowId]) => workflowId);
+  }
+  async saveReview(review: ReviewRecord) { this.reviews.set(review.id, structuredClone(review)); }
+  async listReviews(limit = 100) {
+    return [...this.reviews.values()]
+      .sort((left, right) => right.reviewedAt.localeCompare(left.reviewedAt))
+      .slice(0, Math.max(1, Math.min(limit, 1000)))
+      .map((review) => structuredClone(review));
   }
   async registerWebhook(idempotencyKey: string) {
     if (this.webhookKeys.has(idempotencyKey)) return false;
@@ -60,6 +70,16 @@ export class PostgresWorkflowStore implements WorkflowStore {
         payload jsonb not null,
         received_at timestamptz not null default now()
       );
+      create table if not exists workflow_reviews (
+        review_id text primary key,
+        workflow_id text not null,
+        exception_id text,
+        decision text not null,
+        review jsonb not null,
+        reviewed_at timestamptz not null
+      );
+      create index if not exists workflow_reviews_workflow_id_idx on workflow_reviews (workflow_id);
+      create index if not exists workflow_reviews_reviewed_at_idx on workflow_reviews (reviewed_at desc);
     `);
   }
   async save(snapshot: WorkflowSnapshot) {
@@ -87,6 +107,21 @@ export class PostgresWorkflowStore implements WorkflowStore {
       [Math.max(1, Math.min(limit, 100))],
     );
     return result.rows.map((row) => row.workflow_id);
+  }
+  async saveReview(review: ReviewRecord) {
+    await this.pool.query(
+      `insert into workflow_reviews (review_id, workflow_id, exception_id, decision, review, reviewed_at)
+       values ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
+       on conflict (review_id) do update set review = excluded.review, decision = excluded.decision, reviewed_at = excluded.reviewed_at`,
+      [review.id, review.workflowId, review.exceptionId ?? null, review.decision, JSON.stringify(review), review.reviewedAt],
+    );
+  }
+  async listReviews(limit = 100) {
+    const result = await this.pool.query<{ review: ReviewRecord }>(
+      "select review from workflow_reviews order by reviewed_at desc limit $1",
+      [Math.max(1, Math.min(limit, 1000))],
+    );
+    return result.rows.map((row) => row.review);
   }
   async registerWebhook(idempotencyKey: string, payload: unknown) {
     const result = await this.pool.query(

@@ -11,6 +11,33 @@ function statusLabel(status: string) {
 
 interface HealthInfo { dataSource: "mock" | "live"; storage: string; queue: string; notification: string; }
 interface WorkflowSummary { workflowId: string; }
+type ReviewRating = "" | "yes" | "no";
+interface ReviewMetrics {
+  workflowCompletionRate: number | null;
+  approvalRate: number | null;
+  rootCauseAccuracy: number | null;
+  evidenceSufficiencyRate: number | null;
+  totalReviews: number;
+}
+
+const initialReviewForm = {
+  rootCauseCorrect: "" as ReviewRating,
+  evidenceSufficient: "" as ReviewRating,
+  recommendationActionable: "" as ReviewRating,
+  correctedOwner: "",
+  correctedRootCause: "",
+  rejectionReason: "",
+  reviewer: "",
+  comment: "",
+};
+
+function ratingValue(value: ReviewRating) { return value === "" ? undefined : value === "yes"; }
+function metricLabel(value: number | null | undefined) { return value == null ? "--" : `${Math.round(value * 100)}%`; }
+async function fetchJson<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
+  const response = await fetch(input, init);
+  if (!response.ok) throw new Error(`API ${response.status}: ${response.statusText}`);
+  return response.json() as Promise<T>;
+}
 
 export function App() {
   const [exceptions, setExceptions] = useState<FrontendException[]>([]);
@@ -18,22 +45,29 @@ export function App() {
   const [workflow, setWorkflow] = useState<WorkflowSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [metrics, setMetrics] = useState<ReviewMetrics | null>(null);
+  const [reviewForm, setReviewForm] = useState(initialReviewForm);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+
+  const refreshMetrics = () => void fetchJson<ReviewMetrics>("/api/metrics/reviews").then(setMetrics).catch(() => setApiUnavailable(true));
 
   useEffect(() => {
-    void fetch("/api/exceptions").then((r) => r.json()).then((data) => { setExceptions(data); setSelected(data.map((item: FrontendException) => item.id)); });
-    void fetch("/api/health").then((r) => r.json()).then(setHealth);
+    void fetchJson<FrontendException[]>("/api/exceptions").then((data) => { setExceptions(data); setSelected(data.map((item) => item.id)); setApiUnavailable(false); }).catch(() => setApiUnavailable(true));
+    void fetchJson<HealthInfo>("/api/health").then((data) => { setHealth(data); setApiUnavailable(false); }).catch(() => setApiUnavailable(true));
+    refreshMetrics();
     const discoverLatestWorkflow = () => {
-      void fetch("/api/workflows?limit=1")
-        .then((r) => r.json())
+      void fetchJson<WorkflowSummary[]>("/api/workflows?limit=1")
         .then((items: WorkflowSummary[]) => {
           const summary = items[0];
           if (!summary) return null;
-          return fetch(`/api/workflows/${summary.workflowId}`).then((r) => r.json() as Promise<WorkflowSnapshot>);
+          return fetchJson<WorkflowSnapshot>(`/api/workflows/${summary.workflowId}`);
         })
         .then((latest) => {
           if (!latest) return;
+          setApiUnavailable(false);
           setWorkflow((current) => !current || latest.workflowId === current.workflowId || latest.startedAt >= current.startedAt ? latest : current);
-        });
+        })
+        .catch(() => setApiUnavailable(true));
     };
     discoverLatestWorkflow();
     const timer = window.setInterval(discoverLatestWorkflow, 1500);
@@ -41,7 +75,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (workflow && ["completed", "failed", "waiting_review"].includes(workflow.status)) setLoading(false);
+    if (workflow && ["completed", "failed", "waiting_review"].includes(workflow.status)) {
+      setLoading(false);
+      refreshMetrics();
+    }
   }, [workflow?.status]);
 
   function subscribe(workflowId: string) {
@@ -52,19 +89,40 @@ export function App() {
 
   async function runDiagnosis() {
     setLoading(true);
-    const response = await fetch("/api/workflows", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exceptionIds: selected, requireReview: true }) });
-    const { workflowId } = await response.json();
-    subscribe(workflowId);
+    try {
+      const { workflowId } = await fetchJson<{ workflowId: string }>("/api/workflows", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ exceptionIds: selected, requireReview: true }) });
+      setApiUnavailable(false);
+      subscribe(workflowId);
+    } catch {
+      setApiUnavailable(true);
+      setLoading(false);
+    }
   }
 
   async function review(decision: "approved" | "rejected") {
     if (!workflow) return;
     setLoading(true);
-    await fetch(`/api/workflows/${workflow.workflowId}/review`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, comment: decision === "approved" ? "诊断证据充分，同意发送通知" : "证据不足，需要人工继续排查" }),
-    });
-    subscribe(workflow.workflowId);
+    try {
+      await fetchJson(`/api/workflows/${workflow.workflowId}/review`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          decision,
+          rootCauseCorrect: ratingValue(reviewForm.rootCauseCorrect),
+          evidenceSufficient: ratingValue(reviewForm.evidenceSufficient),
+          recommendationActionable: ratingValue(reviewForm.recommendationActionable),
+          correctedOwner: reviewForm.correctedOwner || undefined,
+          correctedRootCause: reviewForm.correctedRootCause || undefined,
+          rejectionReason: decision === "rejected" ? reviewForm.rejectionReason || "other" : undefined,
+          reviewer: reviewForm.reviewer || undefined,
+          comment: reviewForm.comment || undefined,
+        }),
+      });
+      setApiUnavailable(false);
+      subscribe(workflow.workflowId);
+    } catch {
+      setApiUnavailable(true);
+      setLoading(false);
+    }
   }
 
   const reports = useMemo(() => workflow?.processedExceptions.flatMap((item) => item.report ? [item.report] : []) ?? [], [workflow]);
@@ -75,7 +133,7 @@ export function App() {
   return <main>
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Activity size={19}/></div><div><strong>Incident Copilot</strong><span>Frontend Intelligence</span></div></div>
-      <div className="live-pill"><span className="live-dot"/> {health?.dataSource === "live" ? "Live Sentry" : "Mock environment"} · {health?.storage ?? "memory"}</div>
+      <div className={`live-pill ${apiUnavailable ? "offline" : ""}`}><span className="live-dot"/> {apiUnavailable ? "API unavailable" : health?.dataSource === "live" ? "Live Sentry" : "Mock environment"} · {health?.storage ?? "memory"}</div>
     </header>
 
     <section className="hero">
@@ -87,6 +145,14 @@ export function App() {
       <div className="workflow-title"><Radio size={16}/><span>STATEGRAPH</span></div>
       <div className="node-flow">{nodes.map((node, index) => <div className="node-wrap" key={`${node}-${index}`}><div className={`flow-node ${activeNode === node.toLowerCase() ? "active" : ""} ${workflow?.status === "completed" ? "done" : ""}`}><span>{index + 1}</span>{node}</div>{index < nodes.length - 1 && <ChevronRight size={15}/>}</div>)}</div>
       <div className={`workflow-status ${workflow?.status ?? "idle"}`}>{workflow ? statusLabel(workflow.status) : "尚未运行"}</div>
+    </section>
+
+    <section className="metrics-strip">
+      <div><span>闭环完成率</span><strong>{metricLabel(metrics?.workflowCompletionRate)}</strong></div>
+      <div><span>审核通过率</span><strong>{metricLabel(metrics?.approvalRate)}</strong></div>
+      <div><span>根因正确率</span><strong>{metricLabel(metrics?.rootCauseAccuracy)}</strong></div>
+      <div><span>证据充分率</span><strong>{metricLabel(metrics?.evidenceSufficiencyRate)}</strong></div>
+      <small>{metrics?.totalReviews ?? 0} 条结构化审核</small>
     </section>
 
     <div className="workspace-grid">
@@ -110,7 +176,22 @@ export function App() {
           <div className="report-section"><h4>影响范围</h4><p>{currentReport.impact}</p></div>
           <div className="report-section"><h4>证据链</h4><div className="evidence-tags">{currentReport.hypotheses[0]?.supportingEvidenceIds.map((id) => <span key={id}><SearchCode size={13}/>{id.replace("ev-", "")}</span>)}</div></div>
           <div className="report-section"><h4>建议动作</h4>{currentReport.recommendedActions.map((action) => <div className="action" key={action.title}><div><CheckCircle2 size={16}/></div><p><strong>{action.title}</strong>{action.description}</p><span>{action.risk}</span></div>)}</div>
-          {workflow?.status === "waiting_review" && <div className="review-actions"><div><strong>需要人工确认</strong><span>批准后才会发送飞书等外部通知</span></div><button className="reject-button" onClick={() => review("rejected")}><ThumbsDown size={14}/>驳回</button><button className="approve-button" onClick={() => review("approved")}><ThumbsUp size={14}/>批准并通知</button></div>}
+          {workflow?.status === "waiting_review" && <div className="review-card">
+            <div className="review-heading"><strong>结构化人工审核</strong><span>审核通过后才会发送飞书等外部通知</span></div>
+            <div className="review-quality-grid">
+              <label>根因判断<select value={reviewForm.rootCauseCorrect} onChange={(event) => setReviewForm((value) => ({ ...value, rootCauseCorrect: event.target.value as ReviewRating }))}><option value="">未评价</option><option value="yes">正确</option><option value="no">不正确</option></select></label>
+              <label>证据充分<select value={reviewForm.evidenceSufficient} onChange={(event) => setReviewForm((value) => ({ ...value, evidenceSufficient: event.target.value as ReviewRating }))}><option value="">未评价</option><option value="yes">充分</option><option value="no">不足</option></select></label>
+              <label>建议可执行<select value={reviewForm.recommendationActionable} onChange={(event) => setReviewForm((value) => ({ ...value, recommendationActionable: event.target.value as ReviewRating }))}><option value="">未评价</option><option value="yes">可执行</option><option value="no">不可执行</option></select></label>
+            </div>
+            <div className="review-detail-grid">
+              <label>纠正责任方<select value={reviewForm.correctedOwner} onChange={(event) => setReviewForm((value) => ({ ...value, correctedOwner: event.target.value }))}><option value="">无需纠正</option><option value="frontend">前端</option><option value="backend">服务端</option><option value="infrastructure">运维</option><option value="unknown">未知</option></select></label>
+              <label>驳回原因<select value={reviewForm.rejectionReason} onChange={(event) => setReviewForm((value) => ({ ...value, rejectionReason: event.target.value }))}><option value="">请选择</option><option value="incorrect_root_cause">根因错误</option><option value="insufficient_evidence">证据不足</option><option value="wrong_owner">责任方错误</option><option value="unactionable_recommendation">建议不可执行</option><option value="missing_context">缺少上下文</option><option value="security_risk">安全风险</option><option value="other">其他</option></select></label>
+            </div>
+            <input className="review-input" placeholder="审核人（可选）" value={reviewForm.reviewer} onChange={(event) => setReviewForm((value) => ({ ...value, reviewer: event.target.value }))}/>
+            <input className="review-input" placeholder="修正后的根因（可选）" value={reviewForm.correctedRootCause} onChange={(event) => setReviewForm((value) => ({ ...value, correctedRootCause: event.target.value }))}/>
+            <textarea className="review-input" placeholder="审核意见（可选）" value={reviewForm.comment} onChange={(event) => setReviewForm((value) => ({ ...value, comment: event.target.value }))}/>
+            <div className="review-actions"><button className="reject-button" disabled={loading} onClick={() => review("rejected")}><ThumbsDown size={14}/>驳回</button><button className="approve-button" disabled={loading} onClick={() => review("approved")}><ThumbsUp size={14}/>批准并通知</button></div>
+          </div>}
           <div className="report-footer"><GitCommit size={14}/> 线上版本 {currentProcessed?.exception.release ?? workflow?.currentException?.release} · {currentReport.generatedAt.slice(0, 19).replace("T", " ")}</div>
         </div> : <div className="empty-state report-empty"><Bot size={34}/><p>等待诊断结果</p><span>根因、证据与修复建议将在这里汇总</span></div>}
       </section>

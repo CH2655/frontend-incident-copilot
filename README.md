@@ -110,12 +110,20 @@ GET  /api/health
 GET  /api/exceptions
 POST /api/workflows
 POST /api/workflows/:workflowId/review
+GET  /api/workflows/:workflowId/reviews
 GET  /api/workflows/:workflowId
 GET  /api/workflows/:workflowId/reports
 GET  /api/workflows/:workflowId/events
+GET  /api/metrics/reviews
 POST /api/webhooks/sentry
 POST /api/mock/sentry-alerts/:scenario
 ```
+
+## 结构化审核与效果度量
+
+人工审核不仅记录“通过/驳回”，还可独立评价根因是否正确、证据是否充分、修复建议是否可执行，并记录责任方纠正、修正后的根因、驳回原因和审核人。审核记录持久化到PostgreSQL，工作流快照只保留当前执行状态，两者职责分离。
+
+`GET /api/metrics/reviews`基于真实工作流和审核记录计算闭环完成率、审核通过率、根因正确率、证据充分率、建议可执行率和人工纠正率。没有有效样本时返回`null`而不是伪造`0%`，便于后续按Release、团队和时间窗口扩展评估看板。
 
 ## Monorepo
 

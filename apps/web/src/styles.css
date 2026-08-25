@@ -82,6 +82,14 @@ button {
   background: #49db9e;
   box-shadow: 0 0 10px #49db9e;
 }
+.live-pill.offline {
+  color: #f0a6a6;
+  border-color: rgba(255, 107, 107, 0.32);
+}
+.live-pill.offline .live-dot {
+  background: #ff6b6b;
+  box-shadow: 0 0 10px rgba(255, 107, 107, 0.75);
+}
 .hero {
   max-width: 1500px;
   margin: auto;
@@ -204,6 +212,38 @@ button {
 .workflow-status.waiting_review {
   color: #ffb149;
   background: rgba(255, 177, 73, 0.09);
+}
+.metrics-strip {
+  max-width: 1500px;
+  margin: 0 auto 14px;
+  padding: 12px 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr)) auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #202634;
+  background: #0d1119;
+  border-radius: 13px;
+}
+.metrics-strip > div {
+  padding-right: 12px;
+  border-right: 1px solid #202634;
+}
+.metrics-strip span,
+.metrics-strip small {
+  display: block;
+  font: 9px DM Mono;
+  color: #5f6b80;
+}
+.metrics-strip strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  color: #dfe4ef;
+}
+.metrics-strip small {
+  color: #7f90ff;
+  white-space: nowrap;
 }
 .workspace-grid {
   max-width: 1500px;
@@ -488,27 +528,59 @@ button {
   border-radius: 4px;
   text-transform: uppercase;
 }
-.review-actions {
+.review-card {
   margin-top: 16px;
-  padding: 12px;
+  padding: 14px;
   border: 1px solid #2c3445;
   background: #111722;
   border-radius: 9px;
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 8px;
-  align-items: center;
 }
-.review-actions strong {
+.review-heading strong {
   display: block;
   font-size: 11px;
   color: #e5e9f0;
 }
-.review-actions span {
+.review-heading span {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  color: #69758b;
+}
+.review-quality-grid,
+.review-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.review-detail-grid {
+  grid-template-columns: 1fr 1fr;
+}
+.review-card label {
   display: block;
   font-size: 9px;
   color: #69758b;
-  margin-top: 3px;
+}
+.review-card select,
+.review-input {
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #30384a;
+  border-radius: 6px;
+  padding: 8px;
+  color: #cbd2df;
+  background: #0d121b;
+  font: 10px Manrope;
+}
+textarea.review-input {
+  min-height: 64px;
+  resize: vertical;
+}
+.review-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .review-actions button {
   border-radius: 7px;
@@ -518,6 +590,10 @@ button {
   gap: 6px;
   font-size: 10px;
   cursor: pointer;
+}
+.review-actions button:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 .reject-button {
   border: 1px solid #343c4f;
@@ -564,6 +640,17 @@ button {
   .workflow-strip {
     margin: 0 18px 14px;
     overflow: auto;
+  }
+  .metrics-strip {
+    margin: 0 18px 14px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .metrics-strip small {
+    grid-column: 1/-1;
+  }
+  .review-quality-grid,
+  .review-detail-grid {
+    grid-template-columns: 1fr;
   }
   .workflow-title,
   .workflow-status {

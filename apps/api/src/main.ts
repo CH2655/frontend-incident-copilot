@@ -8,12 +8,14 @@ import {
   ReviewRequestSchema,
   SentryWebhookEnvelopeSchema,
   type FrontendException,
+  type ReviewRecord,
   type ReviewRequest,
   type WorkflowSnapshot,
 } from "@fic/domain";
 import { createProviderRegistryFromEnv } from "@fic/providers";
 import { createIncidentGraph, createIncidentModel, createInitialState, type IncidentStateType } from "@fic/workflow";
 import { createWorkflowDispatcher, type WorkflowTask } from "./queue.js";
+import { calculateReviewMetrics } from "./review-metrics.js";
 import { createWorkflowStore } from "./store.js";
 import { isIncidentState } from "./workflow-state.js";
 
@@ -187,8 +189,27 @@ app.post<{ Params: { workflowId: string }; Body: unknown }>("/api/workflows/:wor
   if (!workflow) return reply.code(404).send({ error: "工作流不存在" });
   if (workflow.status !== "waiting_review") return reply.code(409).send({ error: "工作流当前不在等待审核状态" });
   const review = ReviewRequestSchema.parse(request.body) as ReviewRequest;
+  const exceptionId = workflow.currentException?.id ?? workflow.diagnosticReport?.exceptionId;
+  const reviewRecord: ReviewRecord = {
+    id: `review-${request.params.workflowId}-${exceptionId ?? "workflow"}`,
+    workflowId: request.params.workflowId,
+    exceptionId,
+    ...review,
+    reviewedAt: new Date().toISOString(),
+  };
+  await store.saveReview(reviewRecord);
   await dispatcher.dispatch({ workflowId: request.params.workflowId, resume: review });
-  return reply.code(202).send({ accepted: true, workflowId: request.params.workflowId });
+  return reply.code(202).send({ accepted: true, workflowId: request.params.workflowId, reviewId: reviewRecord.id });
+});
+
+app.get<{ Params: { workflowId: string } }>("/api/workflows/:workflowId/reviews", async (request) => {
+  const reviews = await store.listReviews(1000);
+  return reviews.filter((review) => review.workflowId === request.params.workflowId);
+});
+
+app.get("/api/metrics/reviews", async () => {
+  const [workflows, reviews] = await Promise.all([store.list(100), store.listReviews(1000)]);
+  return calculateReviewMetrics(workflows, reviews);
 });
 
 app.get<{ Params: { workflowId: string } }>("/api/workflows/:workflowId", async (request, reply) => {

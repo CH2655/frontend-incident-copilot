@@ -208,5 +208,28 @@ export type SentryWebhookEnvelope = z.infer<typeof SentryWebhookEnvelopeSchema>;
 export const ReviewRequestSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
   comment: z.string().max(1000).optional(),
+  rootCauseCorrect: z.boolean().optional(),
+  evidenceSufficient: z.boolean().optional(),
+  recommendationActionable: z.boolean().optional(),
+  correctedOwner: OwnerSchema.optional(),
+  correctedRootCause: z.string().max(2000).optional(),
+  rejectionReason: z.enum([
+    "incorrect_root_cause",
+    "insufficient_evidence",
+    "wrong_owner",
+    "unactionable_recommendation",
+    "missing_context",
+    "security_risk",
+    "other",
+  ]).optional(),
+  reviewer: z.string().max(100).optional(),
 });
 export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
+
+export const ReviewRecordSchema = ReviewRequestSchema.extend({
+  id: z.string(),
+  workflowId: z.string(),
+  exceptionId: z.string().optional(),
+  reviewedAt: z.string(),
+});
+export type ReviewRecord = z.infer<typeof ReviewRecordSchema>;
